@@ -1,5 +1,6 @@
 import TelegramBot from 'node-telegram-bot-api';
 import dotenv from 'dotenv';
+import express from 'express'; // Добавляем Express
 import { handleStart } from './handlers/startHandler';
 import { handleServices } from './handlers/servicesHandler';
 import { handleDoctors } from './handlers/doctorsHandler';
@@ -19,8 +20,12 @@ if (!token) {
   process.exit(1);
 }
 
+// Создаем Express приложение
+const app = express();
+app.use(express.json()); // Для обработки JSON в вебхуках
 // Создаем экземпляр бота
-const bot = new TelegramBot(token, { polling: true });
+// const bot = new TelegramBot(token, { polling: true });
+const bot = new TelegramBot(token);
 
 let botId: number;
 bot
@@ -94,17 +99,20 @@ bot.on('error', (error) => {
 });
 
 // Graceful shutdown
-process.on('SIGINT', () => {
+const shutdown = () => {
   console.log('🛑 Остановка бота...');
-  bot.stopPolling();
-  process.exit(0);
-});
+  if (process.env.NODE_ENV === 'production') {
+    // Для production закрываем вебхук
+    bot.deleteWebHook().then(() => process.exit(0));
+  } else {
+    // Для development останавливаем polling
+    bot.stopPolling();
+    process.exit(0);
+  }
+};
 
-process.on('SIGTERM', () => {
-  console.log('🛑 Остановка бота...');
-  bot.stopPolling();
-  process.exit(0);
-});
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
 
 const ADMIN_ID = process.env.ADMIN_ID
   ? parseInt(process.env.ADMIN_ID, 10)
@@ -241,3 +249,31 @@ bot.on('message', async (msg) => {
     }
   }
 });
+
+const PORT = process.env.PORT || 3000;
+
+if (process.env.NODE_ENV === 'production') {
+  // Режим production: используем вебхуки
+  const webhookUrl = `https://${process.env.CONTAINER_URL}/webhook`;
+
+  // Устанавливаем вебхук
+  bot
+    .setWebHook(webhookUrl)
+    .then(() => console.log(`Webhook установлен на ${webhookUrl}`))
+    .catch((error) => console.error('Ошибка установки вебхука:', error));
+
+  // Обработчик для вебхука
+  app.post('/webhook', (req, res) => {
+    bot.processUpdate(req.body);
+    res.sendStatus(200);
+  });
+
+  // Запускаем сервер
+  app.listen(PORT, () => {
+    console.log(`Сервер запущен на порту ${PORT}`);
+  });
+} else {
+  // Режим development: используем polling
+  bot.startPolling();
+  console.log('Режим разработки: запущен polling...');
+}
