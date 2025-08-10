@@ -1,0 +1,14 @@
+openapi: 3.0.0
+info:
+  title: arti-clinic-bot-gw
+  version: 1.0.0
+paths:
+  /tg:
+    post:
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: d4e4qbhhhvu9si32gjrt
+        service_account_id: ajei4ro4gsncg44jrhpl
+      responses:
+        '200':
+          description: ok

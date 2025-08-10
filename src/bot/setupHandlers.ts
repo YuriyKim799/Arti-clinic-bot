@@ -16,13 +16,15 @@ export function getBotId() {
 export async function setupHandlers(bot: TelegramBot) {
   if (initialized) return;
 
-  try {
-    const me = await bot.getMe();
-    botId = me.id;
-    console.log(`ID бота: ${botId}`);
-  } catch (e) {
-    console.error('Ошибка получения ID бота:', e);
-  }
+  bot
+    .getMe()
+    .then((me) => {
+      botId = me.id;
+      console.log(`ID бота: ${botId}`);
+    })
+    .catch((e) => {
+      console.error('Ошибка получения ID бота (не критично):', e);
+    });
 
   // Команды
   bot.onText(/\/start/, handleStart(bot));
@@ -32,7 +34,7 @@ export async function setupHandlers(bot: TelegramBot) {
   bot.onText(/\/appointment/, handleAppointment(bot));
 
   // Кнопки
-  bot.on('callback_query', async (callbackQuery) => {
+  bot.on('callback_query', async (callbackQuery: TelegramBot.CallbackQuery) => {
     const data = callbackQuery.data;
     const chatId = callbackQuery.message?.chat.id;
     if (!chatId || !data) return;

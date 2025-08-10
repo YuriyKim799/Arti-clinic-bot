@@ -3,10 +3,14 @@ import { BOT_TOKEN } from '../utils/env';
 
 let bot: TelegramBot | null = null;
 
-// Получаем singleton бота (без polling/webhook сервера)
 export function getBot() {
   if (!bot) {
-    bot = new TelegramBot(BOT_TOKEN, { filepath: false });
+    // Берём токен в локальную переменную и жёстко валидируем
+    const token = BOT_TOKEN ?? process.env.BOT_TOKEN ?? '';
+    if (!token) {
+      throw new Error('BOT_TOKEN is missing');
+    }
+    bot = new TelegramBot(token, { filepath: false });
   }
-  return bot;
+  return bot!;
 }
